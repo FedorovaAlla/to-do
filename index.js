@@ -1,4 +1,4 @@
-let items = [
+let defaultItems = [
 	"Сделать проектную работу",
 	"Полить цветы",
 	"Пройти туториал по Реакту",
@@ -7,109 +7,109 @@ let items = [
 	"Помыть посуду",
 ];
 
-const listElement = document.querySelector(".to-do__list");
-const formElement = document.querySelector(".to-do__form");
-const inputElement = document.querySelector(".to-do__input");
+const todoContainer = document.querySelector(".to-do__list");
+const todoForm = document.querySelector(".to-do__form");
+const todoInput = document.querySelector(".to-do__input");
 
-function loadTasks() {
-	// Проверяем, есть ли сохранённые задачи в локальном хранилище
-	const savedTasks = localStorage.getItem("tasks");
-	if (savedTasks) {
-		return JSON.parse(savedTasks);
+function fetchSavedTasks() {
+	// Ищем сохранённый список в памяти браузера
+	const storedTasks = localStorage.getItem("tasks");
+	if (storedTasks) {
+		return JSON.parse(storedTasks);
 	}
-	// Если нет, возвращаем массив по умолчанию
-	return items;
+	// Если в хранилище пусто, берём стартовый список
+	return defaultItems;
 }
 
-function createItem(item) {
-	const template = document.getElementById("to-do__item-template");
-	const clone = template.content.querySelector(".to-do__item").cloneNode(true);
-	const textElement = clone.querySelector(".to-do__item-text");
-	const deleteButton = clone.querySelector(".to-do__item-button_type_delete");
-	const duplicateButton = clone.querySelector(".to-do__item-button_type_duplicate");
-	const editButton = clone.querySelector(".to-do__item-button_type_edit");
+function buildTodoItem(taskText) {
+	const itemTemplate = document.getElementById("to-do__item-template");
+	const itemNode = itemTemplate.content.querySelector(".to-do__item").cloneNode(true);
+	const titleNode = itemNode.querySelector(".to-do__item-text");
+	const removeButton = itemNode.querySelector(".to-do__item-button_type_delete");
+	const copyButton = itemNode.querySelector(".to-do__item-button_type_duplicate");
+	const changeButton = itemNode.querySelector(".to-do__item-button_type_edit");
 	
-	// Устанавливаем текст задачи
-	textElement.textContent = item;
+	// Записываем текст задачи в карточку
+	titleNode.textContent = taskText;
 	
-	// Обработчик удаления задачи
-	deleteButton.addEventListener("click", () => {
-		clone.remove();
-		const tasks = getTasksFromDOM();
-		saveTasks(tasks);
+	// Слушатель для удаления карточки
+	removeButton.addEventListener("click", () => {
+		itemNode.remove();
+		const currentTasks = extractTasksFromPage();
+		writeTasksToStorage(currentTasks);
 	});
 	
-	// Обработчик копирования задачи
-	duplicateButton.addEventListener("click", () => {
-		const itemName = textElement.textContent;
-		const newItem = createItem(itemName);
-		listElement.prepend(newItem);
-		const tasks = getTasksFromDOM();
-		saveTasks(tasks);
+	// Слушатель для дублирования карточки
+	copyButton.addEventListener("click", () => {
+		const currentTitle = titleNode.textContent;
+		const duplicatedNode = buildTodoItem(currentTitle);
+		todoContainer.prepend(duplicatedNode);
+		const currentTasks = extractTasksFromPage();
+		writeTasksToStorage(currentTasks);
 	});
 	
-	// Дополнительное задание: обработчик редактирования задачи
-	editButton.addEventListener("click", () => {
-		textElement.contentEditable = "true";
-		textElement.focus();
+	// Включение режима правки текста при нажатии на кнопку редактирования
+	changeButton.addEventListener("click", () => {
+		titleNode.contentEditable = "true";
+		titleNode.focus();
 	});
 	
-	textElement.addEventListener("blur", () => {
-		textElement.contentEditable = "false";
-		const tasks = getTasksFromDOM();
-		saveTasks(tasks);
+	titleNode.addEventListener("blur", () => {
+		titleNode.contentEditable = "false";
+		const currentTasks = extractTasksFromPage();
+		writeTasksToStorage(currentTasks);
 	});
 	
-	return clone;
+	return itemNode;
 }
 
-function getTasksFromDOM() {
-	// Находим все элементы с текстом задач
-	const itemsNamesElements = document.querySelectorAll(".to-do__item-text");
-	const tasks = [];
+function extractTasksFromPage() {
+	// Собираем все DOM-узлы с текстом задач
+	const titleNodes = document.querySelectorAll(".to-do__item-text");
+	const taskList = [];
 	
-	// Проходим по каждому элементу и добавляем текст в массив
-	itemsNamesElements.forEach(element => {
-		tasks.push(element.textContent);
+	// Перебираем найденные узлы и сохраняем их содержимое в массив
+	titleNodes.forEach(node => {
+		taskList.push(node.textContent);
 	});
 	
-	return tasks;
+	return taskList;
 }
 
-function saveTasks(tasks) {
-	// Сохраняем массив задач в локальное хранилище
-	localStorage.setItem("tasks", JSON.stringify(tasks));
+function writeTasksToStorage(taskList) {
+	// Записываем актуальный массив в localStorage
+	localStorage.setItem("tasks", JSON.stringify(taskList));
 }
 
-// Загрузка задач при старте
-items = loadTasks();
+// Загружаем задачи при открытии страницы
+defaultItems = fetchSavedTasks();
 
-// Отображение всех задач
-items.forEach(item => {
-	listElement.append(createItem(item));
+// Отрисовываем список на экране
+defaultItems.forEach(taskText => {
+	todoContainer.append(buildTodoItem(taskText));
 });
 
-// Обработчик отправки формы
-formElement.addEventListener("submit", (event) => {
-	// Отключаем перезагрузку страницы
-	event.preventDefault();
+// Слушатель отправки формы
+todoForm.addEventListener("submit", (evt) => {
+	// Предотвращаем обновление страницы
+	evt.preventDefault();
 	
-	// Получаем текст из поля ввода
-	const newTaskText = inputElement.value;
+	// Считываем введённый пользователем текст
+	const enteredText = todoInput.value;
 	
-	// Проверяем, что поле не пустое (опционально, но полезно)
-	if (newTaskText.trim() === "") {
+	// Игнорируем пустую строку
+	if (enteredText.trim() === "") {
 		return;
 	}
 	
-	// Создаём новую задачу и добавляем в начало списка
-	const newTask = createItem(newTaskText);
-	listElement.prepend(newTask);
+	// Создаём карточку и добавляем её в верхнюю часть списка
+	const createdItem = buildTodoItem(enteredText);
+	todoContainer.prepend(createdItem);
 	
-	// Обновляем и сохраняем список задач
-	items = getTasksFromDOM();
-	saveTasks(items);
+	// Синхронизируем данные и записываем в хранилище
+	defaultItems = extractTasksFromPage();
+	writeTasksToStorage(defaultItems);
 	
 	// Очищаем поле ввода
-	inputElement.value = "";
+	todoInput.value = "";
 });
